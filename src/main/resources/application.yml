@@ -1,0 +1,55 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      routes:
+        # Order matters: the metric-history sub-resource lives in metric-service.
+        - id: device-metrics
+          uri: ${METRIC_SERVICE_URL:http://localhost:8083}
+          order: 0
+          predicates:
+            - Path=/api/v1/devices/*/metrics
+        - id: devices
+          uri: ${DEVICE_SERVICE_URL:http://localhost:8081}
+          order: 1
+          predicates:
+            - Path=/api/v1/devices,/api/v1/devices/**
+        - id: rules
+          uri: ${ALERT_RULE_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/v1/rules,/api/v1/rules/**
+        - id: metrics
+          uri: ${METRIC_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/metrics,/api/v1/metrics/**
+        - id: users
+          uri: ${USER_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/v1/users,/api/v1/users/**,/api/v1/organizations,/api/v1/organizations/**
+        - id: alerts
+          uri: ${ALERT_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/v1/alerts,/api/v1/alerts/**
+      # Next steps: RequestRateLimiter (Redis) on /api/v1/metrics/**, CircuitBreaker filters.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/devicemon}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/devicemon/protocol/openid-connect/certs}
+
+management:
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTLP_TRACING_ENDPOINT:http://localhost:4318/v1/traces}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
